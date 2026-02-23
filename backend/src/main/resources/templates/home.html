@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: layout(~{::main}, ~{}, ~{})}">
+<body>
+<main>
+<!-- Hero Section -->
+<section class="py-5" style="background: linear-gradient(135deg, #1b5e20, #2e7d32, #43a047); color: white;">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <h1 class="display-4 fw-bold mb-3">🛒 SmartMart</h1>
+                <h2 class="h3 fw-normal mb-4">Fresh Groceries, Smart Prices</h2>
+                <p class="lead mb-4">Shop premium quality groceries from the comfort of your home. 
+                   Fresh produce, dairy, bakery items and more — delivered fast.</p>
+                <a th:href="@{/products}" class="btn btn-accent btn-lg me-3 px-4">
+                    <i class="bi bi-grid3x3-gap me-2"></i>Shop Now
+                </a>
+                <a th:href="@{/register}" sec:authorize="!isAuthenticated()" class="btn btn-outline-light btn-lg px-4">
+                    <i class="bi bi-person-plus me-2"></i>Get Started
+                </a>
+                <a th:href="@{/orders}" sec:authorize="isAuthenticated()" class="btn btn-outline-light btn-lg px-4">
+                    <i class="bi bi-bag-check me-2"></i>My Orders
+                </a>
+            </div>
+            <div class="col-md-6 text-center">
+                <div style="font-size: 8rem; line-height: 1;">🥬🍎🥛🍞</div>
+                <div style="font-size: 5rem; line-height: 1; margin-top: -1rem;">🐟🧀🍗🥑</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Category Filter Bar -->
+<section class="py-3 bg-white shadow-sm">
+    <div class="container">
+        <div class="d-flex flex-wrap gap-2 justify-content-center">
+            <a th:href="@{/products}" class="btn btn-sm btn-outline-success px-3">
+                <i class="bi bi-grid me-1"></i>All
+            </a>
+            <a th:each="cat : ${categories}"
+               th:href="@{/products(category=${cat})}"
+               th:text="${cat}"
+               class="btn btn-sm btn-outline-success px-3">Category</a>
+        </div>
+    </div>
+</section>
+
+<!-- Featured Products -->
+<section class="py-5">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="h3 fw-bold mb-0"><i class="bi bi-star-fill text-warning me-2"></i>Featured Products</h2>
+            <a th:href="@{/products}" class="btn btn-outline-success">View All <i class="bi bi-arrow-right"></i></a>
+        </div>
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
+            <div class="col" th:each="product : ${featuredProducts}">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <div class="product-emoji mb-2" th:text="${product.imageUrl}">🍎</div>
+                        <span class="badge badge-category mb-2" th:text="${product.category}">Category</span>
+                        <h6 class="card-title fw-semibold" th:text="${product.name}">Product Name</h6>
+                        <p class="card-text text-muted small" th:text="${product.description}">Description</p>
+                        <div class="d-flex justify-content-between align-items-center mt-3">
+                            <span class="price-tag" th:text="'$' + ${#numbers.formatDecimal(product.price, 1, 2)}">$0.00</span>
+                            <small class="text-muted" th:text="${product.unit}">unit</small>
+                        </div>
+                    </div>
+                    <div class="card-footer bg-transparent border-0 pb-3">
+                        <div class="d-grid gap-2">
+                            <a th:href="@{/products/{id}(id=${product.id})}" class="btn btn-sm btn-outline-success">
+                                <i class="bi bi-eye me-1"></i>View Details
+                            </a>
+                            <form th:action="@{/cart/add}" method="post" sec:authorize="isAuthenticated()">
+                                <input type="hidden" name="productId" th:value="${product.id}">
+                                <input type="hidden" name="quantity" value="1">
+                                <button type="submit" class="btn btn-sm btn-success w-100">
+                                    <i class="bi bi-cart-plus me-1"></i>Add to Cart
+                                </button>
+                            </form>
+                            <a th:href="@{/login}" sec:authorize="!isAuthenticated()" class="btn btn-sm btn-success">
+                                <i class="bi bi-cart-plus me-1"></i>Add to Cart
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Features Section -->
+<section class="py-5 bg-white">
+    <div class="container">
+        <h2 class="h3 fw-bold text-center mb-5">Why Choose SmartMart?</h2>
+        <div class="row g-4 text-center">
+            <div class="col-md-3">
+                <div class="p-3">
+                    <div style="font-size: 3rem;">🚀</div>
+                    <h5 class="mt-3 fw-semibold">Fast Delivery</h5>
+                    <p class="text-muted small">Same-day delivery available in select areas</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="p-3">
+                    <div style="font-size: 3rem;">🌿</div>
+                    <h5 class="mt-3 fw-semibold">100% Fresh</h5>
+                    <p class="text-muted small">Farm-to-table fresh produce every day</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="p-3">
+                    <div style="font-size: 3rem;">💰</div>
+                    <h5 class="mt-3 fw-semibold">Best Prices</h5>
+                    <p class="text-muted small">Competitive pricing on all products</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="p-3">
+                    <div style="font-size: 3rem;">🔒</div>
+                    <h5 class="mt-3 fw-semibold">Secure Shopping</h5>
+                    <p class="text-muted small">SSL encrypted, safe and secure checkout</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+</main>
+</body>
+</html>

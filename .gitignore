@@ -1,0 +1,56 @@
+# Maven
+target/
+*.class
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+.idea/modules.xml
+
+# Eclipse
+.project
+.classpath
+.settings/
+bin/
+
+# VS Code
+.vscode/
+
+# Docker
+.dockerignore
+
+# Environment files (NEVER commit secrets!)
+.env
+.env.local
+.env.production
+*.env
+
+# Kubernetes generated
+k8s/generated/
+
+# Logs
+*.log
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Build outputs
+build/
+dist/
+
+# Spring Boot
+spring-shell.log
+
+# Database dumps (except init schema)
+*.sql.gz
+backup/

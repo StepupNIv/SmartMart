@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: layout(~{::main}, ~{}, ~{})}">
+<body>
+<main>
+<div class="container py-4">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a th:href="@{/home}">Home</a></li>
+            <li class="breadcrumb-item"><a th:href="@{/products}">Products</a></li>
+            <li class="breadcrumb-item active" th:text="${product.name}">Product</li>
+        </ol>
+    </nav>
+    <div class="row">
+        <div class="col-md-4 text-center">
+            <div style="font-size: 8rem; background: #f8fdf8; border-radius: 20px; padding: 2rem;"
+                 th:text="${product.imageUrl}">🍎</div>
+        </div>
+        <div class="col-md-8">
+            <span class="badge badge-category mb-2" th:text="${product.category}">Category</span>
+            <h1 class="h2 fw-bold" th:text="${product.name}">Product Name</h1>
+            <p class="text-muted" th:text="${product.description}">Description</p>
+            <div class="my-3">
+                <span class="display-5 fw-bold text-success"
+                      th:text="'$' + ${#numbers.formatDecimal(product.price, 1, 2)}">$0.00</span>
+                <span class="text-muted ms-2" th:text="'per ' + ${product.unit}">per unit</span>
+            </div>
+            <div class="mb-3">
+                <span class="badge fs-6 px-3 py-2"
+                      th:classappend="${product.stockQuantity > 10} ? 'bg-success' : 'bg-warning text-dark'"
+                      th:text="${product.stockQuantity > 10} ? '✓ In Stock (' + ${product.stockQuantity} + ' available)' : '⚠ Low Stock (' + ${product.stockQuantity} + ' left)'">
+                    Stock</span>
+            </div>
+
+            <form th:action="@{/cart/add}" method="post" class="d-flex gap-3 align-items-end mb-4"
+                  sec:authorize="isAuthenticated()">
+                <input type="hidden" name="productId" th:value="${product.id}">
+                <div>
+                    <label class="form-label fw-semibold">Quantity</label>
+                    <input type="number" name="quantity" value="1" min="1"
+                           th:max="${product.stockQuantity}" class="form-control" style="width: 80px;">
+                </div>
+                <button type="submit" class="btn btn-success btn-lg px-4"
+                        th:disabled="${!product.available or product.stockQuantity == 0}">
+                    <i class="bi bi-cart-plus me-2"></i>Add to Cart
+                </button>
+            </form>
+            <a th:href="@{/login}" sec:authorize="!isAuthenticated()" class="btn btn-success btn-lg">
+                <i class="bi bi-cart-plus me-2"></i>Login to Purchase
+            </a>
+        </div>
+    </div>
+
+    <!-- Related Products -->
+    <div class="mt-5" th:if="${!relatedProducts.isEmpty()}">
+        <h3 class="fw-bold mb-4">You Might Also Like</h3>
+        <div class="row row-cols-2 row-cols-md-4 g-3">
+            <div class="col" th:each="rp : ${relatedProducts}">
+                <div class="card h-100 text-center">
+                    <div class="card-body">
+                        <div style="font-size: 2.5rem;" th:text="${rp.imageUrl}">🍎</div>
+                        <p class="mb-1 fw-semibold small" th:text="${rp.name}">Name</p>
+                        <span class="text-success fw-bold" th:text="'$' + ${#numbers.formatDecimal(rp.price, 1, 2)}">$0</span>
+                    </div>
+                    <div class="card-footer bg-transparent border-0 pb-2">
+                        <a th:href="@{/products/{id}(id=${rp.id})}" class="btn btn-sm btn-outline-success w-100">View</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</main>
+</body>
+</html>

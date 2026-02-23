@@ -1,0 +1,137 @@
+{
+  "__inputs": [{"name": "DS_PROMETHEUS", "label": "Prometheus", "type": "datasource", "pluginId": "prometheus"}],
+  "title": "SmartMart - Production Dashboard",
+  "uid": "smartmart-prod-v1",
+  "version": 1,
+  "schemaVersion": 38,
+  "refresh": "30s",
+  "time": {"from": "now-1h", "to": "now"},
+  "tags": ["smartmart", "spring-boot", "production"],
+  "templating": {
+    "list": [
+      {
+        "name": "instance",
+        "type": "query",
+        "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+        "query": "label_values(jvm_memory_used_bytes{application=\"smartmart-backend\"}, instance)",
+        "multi": true,
+        "includeAll": true
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "title": "🟢 Application Status",
+      "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 0, "y": 0},
+      "targets": [{"expr": "up{job=\"smartmart-backend\"}", "legendFormat": "Status"}],
+      "options": {"colorMode": "background"},
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [{"options": {"0": {"text": "DOWN", "color": "red"}, "1": {"text": "UP", "color": "green"}}, "type": "value"}],
+          "thresholds": {"steps": [{"color": "red"}, {"color": "green", "value": 1}]}
+        }
+      }
+    },
+    {
+      "id": 2, "title": "📊 HTTP Requests/sec",
+      "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 4, "y": 0},
+      "targets": [{"expr": "sum(rate(http_server_requests_seconds_count{application=\"smartmart-backend\"}[1m]))", "legendFormat": "req/s"}],
+      "fieldConfig": {"defaults": {"unit": "reqps", "thresholds": {"steps": [{"color": "green"}, {"color": "yellow", "value": 50}, {"color": "red", "value": 100}]}}}
+    },
+    {
+      "id": 3, "title": "⚡ JVM Heap Used",
+      "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 8, "y": 0},
+      "targets": [{"expr": "sum(jvm_memory_used_bytes{application=\"smartmart-backend\", area=\"heap\"}) / 1024 / 1024", "legendFormat": "Heap MB"}],
+      "fieldConfig": {"defaults": {"unit": "decmbytes", "thresholds": {"steps": [{"color": "green"}, {"color": "yellow", "value": 350}, {"color": "red", "value": 450}]}}}
+    },
+    {
+      "id": 4, "title": "🛒 Orders Placed",
+      "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 12, "y": 0},
+      "targets": [{"expr": "smartmart_orders_placed_total", "legendFormat": "Orders"}],
+      "fieldConfig": {"defaults": {"unit": "short", "color": {"mode": "fixed", "fixedColor": "green"}}}
+    },
+    {
+      "id": 5, "title": "👥 User Registrations",
+      "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 16, "y": 0},
+      "targets": [{"expr": "smartmart_users_registered_total", "legendFormat": "Users"}],
+      "fieldConfig": {"defaults": {"unit": "short", "color": {"mode": "fixed", "fixedColor": "blue"}}}
+    },
+    {
+      "id": 6, "title": "👁️ Product Views",
+      "type": "stat", "gridPos": {"h": 4, "w": 4, "x": 20, "y": 0},
+      "targets": [{"expr": "smartmart_products_viewed_total", "legendFormat": "Views"}],
+      "fieldConfig": {"defaults": {"unit": "short", "color": {"mode": "fixed", "fixedColor": "orange"}}}
+    },
+    {
+      "id": 10, "title": "HTTP Request Rate by Endpoint",
+      "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+      "targets": [{"expr": "sum by (uri, method) (rate(http_server_requests_seconds_count{application=\"smartmart-backend\"}[2m]))", "legendFormat": "{{method}} {{uri}}"}],
+      "fieldConfig": {"defaults": {"unit": "reqps"}}
+    },
+    {
+      "id": 11, "title": "HTTP Response Time (P95)",
+      "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
+      "targets": [{"expr": "histogram_quantile(0.95, sum by (uri, le) (rate(http_server_requests_seconds_bucket{application=\"smartmart-backend\"}[2m])))", "legendFormat": "P95 {{uri}}"}],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    },
+    {
+      "id": 20, "title": "JVM Memory (Heap vs Non-Heap)",
+      "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
+      "targets": [
+        {"expr": "jvm_memory_used_bytes{application=\"smartmart-backend\", area=\"heap\"} / 1024 / 1024", "legendFormat": "Heap Used (MB)"},
+        {"expr": "jvm_memory_max_bytes{application=\"smartmart-backend\", area=\"heap\"} / 1024 / 1024", "legendFormat": "Heap Max (MB)"},
+        {"expr": "jvm_memory_used_bytes{application=\"smartmart-backend\", area=\"nonheap\"} / 1024 / 1024", "legendFormat": "Non-Heap Used (MB)"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "decmbytes"}}
+    },
+    {
+      "id": 21, "title": "JVM Thread States",
+      "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
+      "targets": [
+        {"expr": "jvm_threads_live_threads{application=\"smartmart-backend\"}", "legendFormat": "Live"},
+        {"expr": "jvm_threads_daemon_threads{application=\"smartmart-backend\"}", "legendFormat": "Daemon"},
+        {"expr": "jvm_threads_peak_threads{application=\"smartmart-backend\"}", "legendFormat": "Peak"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "short"}}
+    },
+    {
+      "id": 30, "title": "DB Connection Pool (HikariCP)",
+      "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 20},
+      "targets": [
+        {"expr": "hikaricp_connections_active{application=\"smartmart-backend\"}", "legendFormat": "Active"},
+        {"expr": "hikaricp_connections_idle{application=\"smartmart-backend\"}", "legendFormat": "Idle"},
+        {"expr": "hikaricp_connections_pending{application=\"smartmart-backend\"}", "legendFormat": "Pending"},
+        {"expr": "hikaricp_connections_max{application=\"smartmart-backend\"}", "legendFormat": "Max"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "short"}}
+    },
+    {
+      "id": 31, "title": "HTTP Error Rate (4xx/5xx)",
+      "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 20},
+      "targets": [
+        {"expr": "sum(rate(http_server_requests_seconds_count{application=\"smartmart-backend\", status=~\"4..\"}[2m]))", "legendFormat": "4xx Errors/s"},
+        {"expr": "sum(rate(http_server_requests_seconds_count{application=\"smartmart-backend\", status=~\"5..\"}[2m]))", "legendFormat": "5xx Errors/s"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "reqps", "custom": {"lineWidth": 2}}}
+    },
+    {
+      "id": 40, "title": "CPU Usage",
+      "type": "timeseries", "gridPos": {"h": 6, "w": 12, "x": 0, "y": 28},
+      "targets": [
+        {"expr": "process_cpu_usage{application=\"smartmart-backend\"}", "legendFormat": "Process CPU"},
+        {"expr": "system_cpu_usage{application=\"smartmart-backend\"}", "legendFormat": "System CPU"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "max": 1}}
+    },
+    {
+      "id": 41, "title": "Order Processing Duration",
+      "type": "timeseries", "gridPos": {"h": 6, "w": 12, "x": 12, "y": 28},
+      "targets": [
+        {"expr": "histogram_quantile(0.50, rate(smartmart_orders_processing_duration_seconds_bucket[5m]))", "legendFormat": "P50"},
+        {"expr": "histogram_quantile(0.95, rate(smartmart_orders_processing_duration_seconds_bucket[5m]))", "legendFormat": "P95"},
+        {"expr": "histogram_quantile(0.99, rate(smartmart_orders_processing_duration_seconds_bucket[5m]))", "legendFormat": "P99"}
+      ],
+      "fieldConfig": {"defaults": {"unit": "s"}}
+    }
+  ]
+}

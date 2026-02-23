@@ -1,0 +1,140 @@
+version: '3.8'
+
+# ================================================================
+# SmartMart Local Development Stack
+# Usage: docker-compose up -d
+# Access: http://localhost:8080
+# ================================================================
+
+services:
+
+  # ---- MySQL Database ----
+  mysql:
+    image: mysql:8.0
+    container_name: smartmart-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root@smartmart2024
+      MYSQL_DATABASE: smartmartdb
+      MYSQL_USER: smartmart
+      MYSQL_PASSWORD: smartmart123
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+    networks:
+      - smartmart-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot@smartmart2024"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ---- Spring Boot Backend ----
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: smartmart-backend
+    restart: unless-stopped
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: smartmartdb
+      DB_USER: smartmart
+      DB_PASSWORD: smartmart123
+      SERVER_PORT: 8080
+      APP_ENV: development
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - smartmart-net
+    volumes:
+      - app_logs:/var/log/smartmart
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # ---- Prometheus Metrics ----
+  prometheus:
+    image: prom/prometheus:v2.48.0
+    container_name: smartmart-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - '--storage.tsdb.retention.time=15d'
+      - '--web.enable-lifecycle'
+    networks:
+      - smartmart-net
+    depends_on:
+      - backend
+
+  # ---- Grafana Dashboards ----
+  grafana:
+    image: grafana/grafana:10.2.0
+    container_name: smartmart-grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: smartmart_grafana_2024
+      GF_USERS_ALLOW_SIGN_UP: false
+      GF_SERVER_ROOT_URL: "http://localhost:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - smartmart-net
+    depends_on:
+      - prometheus
+
+  # ---- phpMyAdmin (optional, dev only) ----
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin:5.2
+    container_name: smartmart-phpmyadmin
+    restart: unless-stopped
+    environment:
+      PMA_HOST: mysql
+      PMA_USER: smartmart
+      PMA_PASSWORD: smartmart123
+    ports:
+      - "8888:80"
+    networks:
+      - smartmart-net
+    depends_on:
+      - mysql
+    profiles:
+      - dev   # Only started with: docker-compose --profile dev up
+
+networks:
+  smartmart-net:
+    driver: bridge
+    name: smartmart-network
+
+volumes:
+  mysql_data:
+    name: smartmart-mysql-data
+  app_logs:
+    name: smartmart-app-logs
+  prometheus_data:
+    name: smartmart-prometheus-data
+  grafana_data:
+    name: smartmart-grafana-data

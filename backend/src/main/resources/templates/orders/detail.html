@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::main}, ~{}, ~{})}">
+<body>
+<main>
+<div class="container py-4">
+    <div class="d-flex align-items-center gap-3 mb-4">
+        <a th:href="@{/orders}" class="btn btn-outline-secondary btn-sm">← Back</a>
+        <h1 class="h3 fw-bold mb-0">Order #<span th:text="${order.id}"></span></h1>
+        <span class="badge fs-6"
+              th:classappend="${order.status.name() == 'DELIVERED'} ? 'bg-success' :
+                              (${order.status.name() == 'CANCELLED'} ? 'bg-danger' : 'bg-warning text-dark')"
+              th:text="${order.status}">Status</span>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-8">
+            <div class="card mb-4">
+                <div class="card-header fw-bold"><i class="bi bi-bag me-2"></i>Order Items</div>
+                <div class="card-body p-0">
+                    <table class="table mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Product</th>
+                                <th class="text-center">Qty</th>
+                                <th class="text-end">Unit Price</th>
+                                <th class="text-end">Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="item : ${order.orderItems}">
+                                <td>
+                                    <span th:text="${item.product.imageUrl}">🍎</span>
+                                    <span class="fw-semibold ms-1" th:text="${item.product.name}">Product</span>
+                                </td>
+                                <td class="text-center" th:text="${item.quantity}">1</td>
+                                <td class="text-end" th:text="'$' + ${#numbers.formatDecimal(item.unitPrice, 1, 2)}">$0</td>
+                                <td class="text-end fw-semibold text-success"
+                                    th:text="'$' + ${#numbers.formatDecimal(item.subtotal, 1, 2)}">$0</td>
+                            </tr>
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="3" class="text-end fw-bold">Total</td>
+                                <td class="text-end fw-bold text-success fs-5"
+                                    th:text="'$' + ${#numbers.formatDecimal(order.totalAmount, 1, 2)}">$0</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card mb-3">
+                <div class="card-header fw-bold"><i class="bi bi-info-circle me-2"></i>Order Details</div>
+                <div class="card-body">
+                    <p class="mb-2"><strong>Order Date:</strong><br>
+                        <span class="text-muted"
+                              th:text="${#temporals.format(order.createdAt, 'MMMM dd, yyyy HH:mm')}">Date</span></p>
+                    <p class="mb-2"><strong>Payment Method:</strong><br>
+                        <span class="text-muted" th:text="${order.paymentMethod}">Method</span></p>
+                    <p class="mb-2"><strong>Payment Status:</strong><br>
+                        <span class="badge bg-info text-dark" th:text="${order.paymentStatus}">Status</span></p>
+                    <p class="mb-0"><strong>Delivery Address:</strong><br>
+                        <span class="text-muted" th:text="${order.deliveryAddress}">Address</span></p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</main>
+</body>
+</html>

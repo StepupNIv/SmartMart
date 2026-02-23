@@ -1,0 +1,238 @@
+---
+# ================================================================
+# SmartMart Backend Deployment - Production Style
+# 3 replicas, resource limits, probes, anti-affinity
+# ================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smartmart-backend
+  namespace: smartmart
+  labels:
+    app: smartmart-backend
+    component: backend
+    version: "1.0.0"
+  annotations:
+    deployment.kubernetes.io/revision: "1"
+    description: "SmartMart Spring Boot Backend"
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: smartmart-backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1        # Allow 1 extra pod during update
+      maxUnavailable: 0  # Zero-downtime deployment
+  template:
+    metadata:
+      labels:
+        app: smartmart-backend
+        component: backend
+        version: "1.0.0"
+      annotations:
+        # Prometheus scraping
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/actuator/prometheus"
+    spec:
+      # ---- Anti-affinity: spread pods across nodes ----
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - smartmart-backend
+                topologyKey: kubernetes.io/hostname
+
+      # ---- Init container: wait for MySQL ----
+      initContainers:
+        - name: wait-for-mysql
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z mysql-service 3306; do
+                echo "Waiting for MySQL...";
+                sleep 3;
+              done;
+              echo "MySQL is ready!";
+
+      containers:
+        - name: smartmart-backend
+          image: YOUR_DOCKERHUB_USERNAME/smartmart-backend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          env:
+            - name: DB_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: smartmart-config
+                  key: DB_HOST
+            - name: DB_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: smartmart-config
+                  key: DB_PORT
+            - name: DB_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: smartmart-config
+                  key: DB_NAME
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: smartmart-secrets
+                  key: DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smartmart-secrets
+                  key: DB_PASSWORD
+            - name: SERVER_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: smartmart-config
+                  key: SERVER_PORT
+            - name: APP_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: smartmart-config
+                  key: APP_ENV
+            - name: JAVA_OPTS
+              valueFrom:
+                configMapKeyRef:
+                  name: smartmart-config
+                  key: JAVA_OPTS
+            # Pod info via Downward API
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+
+          # ---- Resource Limits ----
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+
+          # ---- Liveness Probe: restart if unhealthy ----
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+            successThreshold: 1
+
+          # ---- Readiness Probe: remove from LB if not ready ----
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+            successThreshold: 1
+
+          # ---- Startup Probe: give app time to boot ----
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 12  # 12 * 10s = 2 minutes max startup time
+
+          volumeMounts:
+            - name: logs-volume
+              mountPath: /var/log/smartmart
+
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]  # Graceful shutdown
+
+      volumes:
+        - name: logs-volume
+          emptyDir: {}
+
+      terminationGracePeriodSeconds: 30
+      restartPolicy: Always
+
+      # ---- Image Pull Secret ----
+      # imagePullSecrets:
+      #   - name: dockerhub-secret
+
+---
+# ================================================================
+# SmartMart Backend Service
+# ================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: smartmart-service
+  namespace: smartmart
+  labels:
+    app: smartmart-backend
+    component: service
+spec:
+  type: NodePort   # Use LoadBalancer on real AWS EKS
+  selector:
+    app: smartmart-backend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      nodePort: 30080    # Access at: http://<node-ip>:30080
+
+---
+# ================================================================
+# Horizontal Pod Autoscaler
+# ================================================================
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: smartmart-hpa
+  namespace: smartmart
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: smartmart-backend
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80

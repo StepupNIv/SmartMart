@@ -1,0 +1,140 @@
+---
+# ================================================================
+# MySQL Persistent Volume Claim
+# ================================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-pvc
+  namespace: smartmart
+  labels:
+    app: mysql
+    component: database
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard   # Use 'gp2' on AWS EKS, 'standard' on Minikube
+  resources:
+    requests:
+      storage: 10Gi
+
+---
+# ================================================================
+# MySQL Deployment
+# ================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+  namespace: smartmart
+  labels:
+    app: mysql
+    component: database
+    version: "8.0"
+spec:
+  replicas: 1   # MySQL should be 1 replica (use StatefulSet for HA)
+  selector:
+    matchLabels:
+      app: mysql
+  strategy:
+    type: Recreate   # Important: MySQL needs Recreate to avoid PVC conflicts
+  template:
+    metadata:
+      labels:
+        app: mysql
+        component: database
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3306
+              name: mysql
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smartmart-secrets
+                  key: MYSQL_ROOT_PASSWORD
+            - name: MYSQL_DATABASE
+              valueFrom:
+                configMapKeyRef:
+                  name: smartmart-config
+                  key: DB_NAME
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: smartmart-secrets
+                  key: DB_USER
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smartmart-secrets
+                  key: DB_PASSWORD
+          volumeMounts:
+            - name: mysql-persistent-storage
+              mountPath: /var/lib/mysql
+            - name: mysql-config
+              mountPath: /etc/mysql/conf.d/custom.cnf
+              subPath: mysql.cnf
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          livenessProbe:
+            exec:
+              command:
+                - bash
+                - -c
+                - "mysqladmin ping -h localhost -u root -p$MYSQL_ROOT_PASSWORD"
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            exec:
+              command:
+                - bash
+                - -c
+                - "mysql -h localhost -u $MYSQL_USER -p$MYSQL_PASSWORD -e 'SELECT 1'"
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+      volumes:
+        - name: mysql-persistent-storage
+          persistentVolumeClaim:
+            claimName: mysql-pvc
+        - name: mysql-config
+          configMap:
+            name: smartmart-config
+            items:
+              - key: mysql.cnf
+                path: mysql.cnf
+      terminationGracePeriodSeconds: 60
+
+---
+# ================================================================
+# MySQL Service (ClusterIP - internal only)
+# ================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql-service
+  namespace: smartmart
+  labels:
+    app: mysql
+    component: database
+spec:
+  type: ClusterIP
+  selector:
+    app: mysql
+  ports:
+    - port: 3306
+      targetPort: 3306
+      protocol: TCP
+      name: mysql

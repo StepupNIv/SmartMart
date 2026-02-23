@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: layout(~{::main}, ~{}, ~{})}">
+<body>
+<main>
+<div class="container-fluid py-4">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-md-2">
+            <div class="card sidebar-filter">
+                <div class="card-body">
+                    <h6 class="fw-bold mb-3"><i class="bi bi-funnel me-2"></i>Categories</h6>
+                    <nav class="nav flex-column gap-1">
+                        <a th:href="@{/products}" class="nav-link" th:classappend="${activeCategory == null and search == null} ? 'active' : ''">
+                            <i class="bi bi-grid me-2"></i>All Products
+                        </a>
+                        <a th:each="cat : ${categories}"
+                           th:href="@{/products(category=${cat})}"
+                           th:text="${cat}"
+                           class="nav-link"
+                           th:classappend="${activeCategory == cat} ? 'active' : ''">Category</a>
+                    </nav>
+                </div>
+            </div>
+        </div>
+
+        <!-- Product Grid -->
+        <div class="col-md-10">
+            <!-- Search bar -->
+            <div class="mb-3 d-flex gap-2 align-items-center flex-wrap">
+                <form th:action="@{/products}" method="get" class="d-flex flex-grow-1" style="max-width: 500px;">
+                    <input type="text" name="search" class="form-control" placeholder="Search products..."
+                           th:value="${search}">
+                    <button type="submit" class="btn btn-success ms-2">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </form>
+                <span th:if="${search}" class="badge bg-secondary">
+                    Searching: "<span th:text="${search}"></span>"
+                    <a th:href="@{/products}" class="text-white ms-1">✕</a>
+                </span>
+                <span th:if="${activeCategory}" class="badge bg-success">
+                    <span th:text="${activeCategory}"></span>
+                    <a th:href="@{/products}" class="text-white ms-1">✕</a>
+                </span>
+            </div>
+
+            <!-- Products grid -->
+            <div class="row row-cols-1 row-cols-md-3 row-cols-xl-4 g-4">
+                <div class="col" th:each="product : ${products}">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <div class="product-emoji mb-2" th:text="${product.imageUrl}">🍎</div>
+                            <span class="badge badge-category mb-2 small" th:text="${product.category}">Cat</span>
+                            <h6 class="card-title fw-semibold" th:text="${product.name}">Name</h6>
+                            <p class="card-text text-muted small text-truncate" th:text="${product.description}">Desc</p>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="price-tag fs-5" th:text="'$' + ${#numbers.formatDecimal(product.price, 1, 2)}">$0.00</span>
+                                <span class="badge" th:classappend="${product.stockQuantity > 10} ? 'bg-success' : 'bg-warning text-dark'"
+                                      th:text="${product.stockQuantity > 10} ? 'In Stock' : 'Low Stock'">Stock</span>
+                            </div>
+                            <div class="text-muted small" th:text="'per ' + ${product.unit}">per unit</div>
+                        </div>
+                        <div class="card-footer bg-transparent border-0 pb-3">
+                            <div class="d-grid gap-1">
+                                <a th:href="@{/products/{id}(id=${product.id})}" class="btn btn-sm btn-outline-success">
+                                    <i class="bi bi-eye me-1"></i>Details
+                                </a>
+                                <form th:action="@{/cart/add}" method="post" sec:authorize="isAuthenticated()">
+                                    <input type="hidden" name="productId" th:value="${product.id}">
+                                    <input type="hidden" name="quantity" value="1">
+                                    <button type="submit" class="btn btn-sm btn-success w-100">
+                                        <i class="bi bi-cart-plus me-1"></i>Add to Cart
+                                    </button>
+                                </form>
+                                <a th:href="@{/login}" sec:authorize="!isAuthenticated()" class="btn btn-sm btn-success">
+                                    <i class="bi bi-cart-plus me-1"></i>Add to Cart
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pagination -->
+            <nav th:if="${totalPages != null and totalPages > 1}" class="mt-4">
+                <ul class="pagination justify-content-center">
+                    <li class="page-item" th:classappend="${currentPage == 0} ? 'disabled'">
+                        <a class="page-link" th:href="@{/products(page=${currentPage - 1})}">Previous</a>
+                    </li>
+                    <li class="page-item" th:each="i : ${#numbers.sequence(0, totalPages - 1)}"
+                        th:classappend="${i == currentPage} ? 'active'">
+                        <a class="page-link" th:href="@{/products(page=${i})}" th:text="${i + 1}">1</a>
+                    </li>
+                    <li class="page-item" th:classappend="${currentPage + 1 >= totalPages} ? 'disabled'">
+                        <a class="page-link" th:href="@{/products(page=${currentPage + 1})}">Next</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</div>
+</main>
+</body>
+</html>

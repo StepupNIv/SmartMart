@@ -1,0 +1,82 @@
+---
+# ================================================================
+# Ingress Controller
+# Enable with: minikube addons enable ingress
+# ================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: smartmart-ingress
+  namespace: smartmart
+  labels:
+    app: smartmart
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    # Rate limiting
+    nginx.ingress.kubernetes.io/limit-rps: "100"
+    # SSL redirect (for production with TLS)
+    # nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: smartmart.local        # Add to /etc/hosts: <minikube-ip> smartmart.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: smartmart-service
+                port:
+                  number: 80
+  # TLS (uncomment for production with cert-manager)
+  # tls:
+  #   - hosts:
+  #       - smartmart.yourdomain.com
+  #     secretName: smartmart-tls-secret
+
+---
+# ================================================================
+# Network Policy - restrict traffic
+# ================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: smartmart-network-policy
+  namespace: smartmart
+spec:
+  podSelector:
+    matchLabels:
+      app: smartmart-backend
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: smartmart
+        - podSelector:
+            matchLabels:
+              app: smartmart-backend
+      ports:
+        - port: 8080
+          protocol: TCP
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: mysql
+      ports:
+        - port: 3306
+    # Allow DNS
+    - to: []
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP

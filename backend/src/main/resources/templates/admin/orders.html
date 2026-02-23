@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::main}, ~{}, ~{})}">
+<body>
+<main>
+<div class="container-fluid py-4">
+    <h1 class="h3 fw-bold mb-4"><i class="bi bi-bag-check me-2"></i>Order Management</h1>
+
+    <div class="card">
+        <div class="card-body p-0">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Order #</th>
+                        <th>Customer</th>
+                        <th>Items</th>
+                        <th>Total</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                        <th>Update</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="order : ${orders}">
+                        <td class="fw-bold">#<span th:text="${order.id}">1</span></td>
+                        <td>
+                            <div class="fw-semibold small" th:text="${order.user.fullName}">Name</div>
+                            <div class="text-muted small" th:text="${order.user.email}">email</div>
+                        </td>
+                        <td class="small" th:text="${order.orderItems.size()} + ' items'">0</td>
+                        <td class="fw-bold text-success"
+                            th:text="'$' + ${#numbers.formatDecimal(order.totalAmount, 1, 2)}">$0</td>
+                        <td class="small text-muted"
+                            th:text="${#temporals.format(order.createdAt, 'MMM dd HH:mm')}">Date</td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${order.status.name() == 'DELIVERED'} ? 'bg-success' :
+                                                  (${order.status.name() == 'CANCELLED'} ? 'bg-danger' :
+                                                  (${order.status.name() == 'SHIPPED'} ? 'bg-info' : 'bg-warning text-dark'))"
+                                  th:text="${order.status}">Status</span>
+                        </td>
+                        <td>
+                            <form th:action="@{/admin/orders/{id}/status(id=${order.id})}" method="post" class="d-flex gap-1">
+                                <select name="status" class="form-select form-select-sm" style="width: 130px;">
+                                    <option th:each="s : ${orderStatuses}"
+                                            th:value="${s}" th:text="${s}"
+                                            th:selected="${s == order.status}">Status</option>
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-primary">✓</button>
+                            </form>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</main>
+</body>
+</html>

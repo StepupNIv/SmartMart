@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::main}, ~{}, ~{})}">
+<body>
+<main>
+<div class="container py-4">
+    <div class="d-flex align-items-center gap-3 mb-4">
+        <a th:href="@{/admin/products}" class="btn btn-outline-secondary btn-sm">← Back</a>
+        <h1 class="h3 fw-bold mb-0"
+            th:text="${product.id != null} ? 'Edit Product' : 'Add New Product'">Product Form</h1>
+    </div>
+
+    <div class="card" style="max-width: 700px;">
+        <div class="card-body">
+            <form th:action="@{/admin/products/save}" method="post" th:object="${product}">
+                <input type="hidden" th:field="*{id}">
+
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label class="form-label fw-semibold">Product Name *</label>
+                        <input type="text" th:field="*{name}"
+                               th:class="${#fields.hasErrors('name')} ? 'form-control is-invalid' : 'form-control'"
+                               placeholder="e.g. Organic Bananas" required>
+                        <div class="invalid-feedback" th:errors="*{name}"></div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Emoji Icon</label>
+                        <input type="text" th:field="*{imageUrl}" class="form-control"
+                               placeholder="e.g. 🍌">
+                        <div class="form-text">Use an emoji as product icon</div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Description</label>
+                        <textarea th:field="*{description}" class="form-control" rows="3"
+                                  placeholder="Product description..."></textarea>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Price ($) *</label>
+                        <input type="number" th:field="*{price}"
+                               th:class="${#fields.hasErrors('price')} ? 'form-control is-invalid' : 'form-control'"
+                               step="0.01" min="0.01" placeholder="0.00" required>
+                        <div class="invalid-feedback" th:errors="*{price}"></div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Stock Quantity *</label>
+                        <input type="number" th:field="*{stockQuantity}"
+                               th:class="${#fields.hasErrors('stockQuantity')} ? 'form-control is-invalid' : 'form-control'"
+                               min="0" placeholder="100" required>
+                        <div class="invalid-feedback" th:errors="*{stockQuantity}"></div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Unit</label>
+                        <input type="text" th:field="*{unit}" class="form-control"
+                               placeholder="e.g. kg, each, litre">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Category *</label>
+                        <input type="text" th:field="*{category}"
+                               th:class="${#fields.hasErrors('category')} ? 'form-control is-invalid' : 'form-control'"
+                               list="categories-list" placeholder="e.g. Fruits & Vegetables" required>
+                        <datalist id="categories-list">
+                            <option th:each="cat : ${categories}" th:value="${cat}"></option>
+                        </datalist>
+                        <div class="invalid-feedback" th:errors="*{category}"></div>
+                    </div>
+                    <div class="col-md-6 d-flex align-items-end">
+                        <div class="form-check form-switch mb-2">
+                            <input type="checkbox" th:field="*{available}" class="form-check-input" role="switch" id="available">
+                            <label class="form-check-label fw-semibold" for="available">Product Available (visible to customers)</label>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="my-4">
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-success px-4">
+                        <i class="bi bi-check-circle me-2"></i>Save Product
+                    </button>
+                    <a th:href="@{/admin/products}" class="btn btn-outline-secondary px-4">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+</main>
+</body>
+</html>
